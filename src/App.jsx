@@ -74,7 +74,13 @@ export default function App() {
 
   return (
     <div className="app">
-      <TopBar player={player} onSignOut={() => signOut(auth)} />
+      <TopBar
+        player={player}
+        uid={user.uid}
+        savePlayer={savePlayer}
+        showToast={showToast}
+        onSignOut={() => signOut(auth)}
+      />
 
       <main className="stage">
         {tab === 'garden' && (

@@ -79,6 +79,15 @@ export default function Neighborhood({ uid, player, showToast }) {
         const stolenFrom = { ...(me.stolenFrom || {}), [targetUid]: nowMs }
         const xp = grantXp(me, take * XP_PER_STEAL)
 
+        tx.set(doc(collection(db, 'players', targetUid, 'events')), {
+          type: 'steal',
+          byUid: uid,
+          byName: me.displayName || 'A neighbour',
+          byPhoto: me.photoURL || '',
+          fruit: take,
+          fruitType: type,
+          at: nowMs,
+        })
         tx.update(targetRef, { plots: plotsT })
         tx.update(meRef, {
           inventory: inv,
@@ -141,6 +150,15 @@ export default function Neighborhood({ uid, player, showToast }) {
         if (grabbed > 0) inv[type] = (inv[type] || 0) + grabbed
         const xp = grantXp(me, grabbed * XP_PER_STEAL)
 
+        tx.set(doc(collection(db, 'players', visiting.id, 'events')), {
+          type: 'saw',
+          byUid: uid,
+          byName: me.displayName || 'A neighbour',
+          byPhoto: me.photoURL || '',
+          fruit: grabbed,
+          fruitType: type,
+          at: nowMs,
+        })
         tx.update(targetRef, { plots: plotsT })
         tx.update(meRef, {
           inventory: inv,

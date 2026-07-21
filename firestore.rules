@@ -19,6 +19,17 @@ service cloud.firestore {
       );
 
       allow delete: if false;
+
+      // Raid notifications. When someone steals from / saws down a tree in this
+      // player's garden, the raider writes an event here. Only the garden owner
+      // can read or clear them; a raider may only create an event stamped with
+      // their own uid (no forging who did it).
+      match /events/{eventId} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create: if request.auth != null
+          && request.resource.data.byUid == request.auth.uid;
+        allow update: if false;
+      }
     }
   }
 }
