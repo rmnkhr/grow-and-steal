@@ -98,7 +98,15 @@ export default function App() {
             showToast={showToast}
           />
         )}
-        {tab === 'map' && <CoopMap uid={user.uid} player={player} showToast={showToast} />}
+        {tab === 'map' && (
+          <CoopMap
+            uid={user.uid}
+            player={player}
+            savePlayer={savePlayer}
+            showToast={showToast}
+            onOpenGarden={() => setTab('garden')}
+          />
+        )}
         {tab === 'rank' && <Leaderboard uid={user.uid} />}
       </main>
 

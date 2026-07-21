@@ -319,6 +319,10 @@ button.plot { cursor: pointer; }
   border: 2px solid var(--line); border-radius: 9px; padding: 0 4px; min-width: 16px;
 }
 .cell-guard { position: absolute; bottom: 1px; left: 2px; font-size: 9px; letter-spacing: -3px; }
+.cell-count {
+  position: absolute; bottom: -5px; left: -5px; font-size: 12px; background: var(--grass-dark);
+  color: #fff; border: 2px solid var(--line); border-radius: 9px; padding: 0 4px; min-width: 16px;
+}
 
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .sheet-actions .btn { flex: 1; min-width: 42%; }

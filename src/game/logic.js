@@ -188,6 +188,11 @@ export function waterTree(tree, now, opts = {}) {
   return { ...settled, waterUntil: now + WATER_DURATION_MS }
 }
 
+// How many plots currently hold a tree (used for map-spot ownership).
+export function countTrees(plots) {
+  return (plots || []).filter((p) => p.tree).length
+}
+
 export function nextPlotCost(plots) {
   const idx = plots.findIndex((p) => !p.unlocked)
   if (idx === -1) return null
