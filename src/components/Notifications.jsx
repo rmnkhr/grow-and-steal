@@ -13,10 +13,16 @@ function timeAgo(ms) {
 
 function line(e) {
   const fruit = TREES[e.fruitType]?.emoji || '🍎'
-  if (e.type === 'saw') {
-    return `🪚 ${e.byName} cut down your tree${e.fruit ? ` and grabbed ${e.fruit} ${fruit}` : ''}!`
+  switch (e.type) {
+    case 'saw':
+      return `🪚 ${e.byName} cut down your tree${e.fruit ? ` and grabbed ${e.fruit} ${fruit}` : ''}!`
+    case 'map-lost':
+      return `🚩 ${e.byName} destroyed your tree and took your map spot!`
+    case 'map-guard':
+      return `🌿 ${e.byName} is hacking at your hedge — ${e.fruit} guard left!`
+    default:
+      return `🥷 ${e.byName} stole ${e.fruit} ${fruit} from you!`
   }
-  return `🥷 ${e.byName} stole ${e.fruit} ${fruit} from you!`
 }
 
 // Renders the bell + dropdown. Listens to this player's raid events and raises

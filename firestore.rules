@@ -31,5 +31,13 @@ service cloud.firestore {
         allow update: if false;
       }
     }
+
+    // Shared coop map. Every signed-in player can read the whole grid and
+    // claim / water / harvest / steal / saw / guard cells; correctness (only
+    // claim empty spots, only owner harvests, etc.) is enforced in the client
+    // transactions, same trust model as cross-player stealing above.
+    match /mapCells/{cellId} {
+      allow read, write: if request.auth != null;
+    }
   }
 }

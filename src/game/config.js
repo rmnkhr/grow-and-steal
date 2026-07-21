@@ -90,5 +90,17 @@ export const WELL = { cost: 250, emoji: '⛲', unlockLevel: 3 }
 export const GASOLINE = { emoji: '⛽', cost: 50 } // leaves per 1 fuel
 export const SAW = { emoji: '🪚', fuelCost: 1, unlockLevel: 5 }
 
+// ---- Coop map / shared territory ---------------------------------------------
+// A single shared 5×5 grid where every player holds ONE spot (their foothold).
+// Hold it by keeping a tree alive; if an attacker saws your tree down, the spot
+// empties and it's a free-for-all to re-claim. Hedge guards buy you saws of grace.
+export const MAP_SIZE = 5 // 5×5 = 25 spots
+export const MAP_MAX_CELLS = 1 // one spot per player
+export const MAP_GUARD = {
+  maxLevel: 3,
+  cost: [0, 60, 150, 300], // leaves to raise hedge to level 1/2/3
+  emoji: '🌿',
+}
+
 // ---- Currency exchange -------------------------------------------------------
 export const GOLD_TO_LEAVES = 40 // 1 🍂 gold leaf -> 40 🍃 leaves

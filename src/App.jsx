@@ -9,6 +9,7 @@ import Garden from './components/Garden.jsx'
 import Shop from './components/Shop.jsx'
 import Neighborhood from './components/Neighborhood.jsx'
 import Leaderboard from './components/Leaderboard.jsx'
+import CoopMap from './components/CoopMap.jsx'
 
 export default function App() {
   const [user, setUser] = useState(undefined) // undefined = loading, null = signed out
@@ -97,11 +98,13 @@ export default function App() {
             showToast={showToast}
           />
         )}
+        {tab === 'map' && <CoopMap uid={user.uid} player={player} showToast={showToast} />}
         {tab === 'rank' && <Leaderboard uid={user.uid} />}
       </main>
 
       <nav className="tabbar">
         <TabButton id="garden" tab={tab} setTab={setTab} icon="🌳" label="Garden" />
+        <TabButton id="map" tab={tab} setTab={setTab} icon="🗺️" label="Map" />
         <TabButton id="shop" tab={tab} setTab={setTab} icon="🛒" label="Shop" />
         <TabButton id="neighbors" tab={tab} setTab={setTab} icon="🥷" label="Steal" />
         <TabButton id="rank" tab={tab} setTab={setTab} icon="🏆" label="Rank" />

@@ -291,6 +291,40 @@ button.plot { cursor: pointer; }
   padding: 20px; text-align: center;
 }
 
+/* ---------- Coop Map ---------- */
+.map-hint {
+  background: #fff8e1; border: 2px dashed var(--gold); border-radius: 14px;
+  padding: 10px; font-size: 15px; margin: 0 0 12px;
+}
+.map-grid { display: flex; flex-direction: column; gap: 6px; }
+.map-row { display: flex; gap: 6px; }
+.map-cell {
+  position: relative; flex: 1; aspect-ratio: 1; border: 3px solid var(--line);
+  border-radius: 12px; background: #eaf6df; cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow);
+  min-width: 0;
+}
+.map-cell.empty { background: repeating-linear-gradient(45deg,#f3ead9,#f3ead9 6px,#ece0c8 6px,#ece0c8 12px); }
+.map-cell.mine { border-color: var(--grass-dark); background: #dff3cf; }
+.map-cell.enemy { border-color: var(--danger); }
+.cell-plus { font-size: 22px; color: var(--grass-dark); }
+.cell-tree { font-size: 26px; }
+.cell-owner {
+  position: absolute; top: -6px; left: -6px; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--line); object-fit: cover; background: #fff; z-index: 1;
+}
+.cell-owner.fallback { display: grid; place-items: center; font-size: 12px; background: #ffe6a8; }
+.cell-fruit {
+  position: absolute; bottom: -5px; right: -5px; font-size: 12px; background: #fff;
+  border: 2px solid var(--line); border-radius: 9px; padding: 0 4px; min-width: 16px;
+}
+.cell-guard { position: absolute; bottom: 1px; left: 2px; font-size: 9px; letter-spacing: -3px; }
+
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.sheet-actions .btn { flex: 1; min-width: 42%; }
+.btn.danger { background: var(--danger); }
+.small-note { font-size: 13px; margin: -6px 0 8px; }
+
 /* ---------- Leaderboard ---------- */
 .rank-row {
   display: flex; align-items: center; gap: 12px; background: #fff;
