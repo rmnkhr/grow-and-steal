@@ -10,8 +10,8 @@ import {
   runTransaction,
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
-import { TREES, STEAL_BASE_SHARE, STEAL_COOLDOWN_MS, FENCE } from '../game/config.js'
-import { computeTree } from '../game/logic.js'
+import { TREES, STEAL_BASE_SHARE, STEAL_COOLDOWN_MS, FENCE, XP_PER_STEAL } from '../game/config.js'
+import { computeTree, grantXp } from '../game/logic.js'
 import useNow from '../game/useNow.js'
 import Plot from './Plot.jsx'
 
@@ -24,7 +24,11 @@ export default function Neighborhood({ uid, player, showToast }) {
     ;(async () => {
       const q = query(collection(db, 'players'), orderBy('lastActive', 'desc'), limit(30))
       const snap = await getDocs(q)
-      setNeighbors(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.id !== uid))
+      setNeighbors(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((p) => p.id !== uid && p.displayName), // real signed-in players only
+      )
     })()
   }, [uid])
 
@@ -73,17 +77,26 @@ export default function Neighborhood({ uid, player, showToast }) {
         const inv = { ...(me.inventory || {}) }
         inv[type] = (inv[type] || 0) + take
         const stolenFrom = { ...(me.stolenFrom || {}), [targetUid]: nowMs }
+        const xp = grantXp(me, take * XP_PER_STEAL)
 
         tx.update(targetRef, { plots: plotsT })
         tx.update(meRef, {
           inventory: inv,
           stolen: (me.stolen || 0) + take,
           stolenFrom,
+          xp: xp.xp,
+          level: xp.level,
+          gold: xp.gold,
+          leaves: xp.leaves,
           lastActive: nowMs,
         })
-        return { take, type }
+        return { take, type, leveledUp: xp.leveledUp, newLevel: xp.newLevel }
       })
-      showToast(`🥷 Stole ${stolenInfo.take} ${TREES[stolenInfo.type].emoji}!`)
+      showToast(
+        stolenInfo.leveledUp
+          ? `🥷 Stole ${stolenInfo.take} ${TREES[stolenInfo.type].emoji} — 🎉 Level ${stolenInfo.newLevel}!`
+          : `🥷 Stole ${stolenInfo.take} ${TREES[stolenInfo.type].emoji}!`,
+      )
     } catch (e) {
       const map = {
         empty: 'Nothing ripe on that tree 🌱',

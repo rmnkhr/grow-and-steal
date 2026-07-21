@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { TREES, TREE_LIST } from '../game/config.js'
-import { computeTree, plantTree, waterTree, nextPlotCost } from '../game/logic.js'
+import { TREES, TREE_LIST, XP_PER_HARVEST, LEVELUP_GOLD, LEVELUP_LEAVES } from '../game/config.js'
+import { computeTree, plantTree, waterTree, nextPlotCost, grantXp } from '../game/logic.js'
 import useNow from '../game/useNow.js'
 import Plot from './Plot.jsx'
 
@@ -24,6 +24,8 @@ export default function Garden({ player, savePlayer, showToast }) {
 
   const choosePlant = async (type) => {
     const def = TREES[type]
+    if ((player.level || 1) < def.unlockLevel)
+      return showToast(`${def.name} unlocks at level ${def.unlockLevel}`)
     if (player.leaves < def.cost) return showToast('Not enough 🍃 leaves')
     const idx = planting
     setPlanting(null)
@@ -45,8 +47,21 @@ export default function Garden({ player, savePlayer, showToast }) {
     const type = tree.type
     const next = updatePlot(idx, (p) => (p.tree = { ...tree, fruit: 0, lastTick: nowMs }))
     const inv = { ...inventory, [type]: (inventory[type] || 0) + picked }
-    await savePlayer({ plots: next, inventory: inv, harvested: (player.harvested || 0) + picked })
-    showToast(`Harvested ${picked} ${TREES[type].emoji} into your basket`)
+    const xp = grantXp(player, picked * XP_PER_HARVEST)
+    await savePlayer({
+      plots: next,
+      inventory: inv,
+      harvested: (player.harvested || 0) + picked,
+      xp: xp.xp,
+      level: xp.level,
+      gold: xp.gold,
+      leaves: xp.leaves,
+    })
+    showToast(
+      xp.leveledUp
+        ? `🎉 Level ${xp.newLevel}! Bonus 🍂${LEVELUP_GOLD} + 🍃${LEVELUP_LEAVES}`
+        : `Harvested ${picked} ${TREES[type].emoji} into your basket`,
+    )
   }
 
   const unlock = async (idx) => {
@@ -99,19 +114,29 @@ export default function Garden({ player, savePlayer, showToast }) {
             <h3>🌳 Tree Shop</h3>
             <p className="muted">Pick a sapling to plant</p>
             <div className="tree-shop">
-              {TREE_LIST.map((t) => (
-                <button
-                  key={t.key}
-                  className="tree-buy"
-                  disabled={player.leaves < t.cost}
-                  onClick={() => choosePlant(t.key)}
-                >
-                  <span className="big-emoji">{t.emoji}</span>
-                  <span className="tree-buy-name">{t.name}</span>
-                  <span className="tree-buy-cost">🍃 {t.cost}</span>
-                  <span className="tree-buy-yield">sells 🍃 {t.sell}</span>
-                </button>
-              ))}
+              {TREE_LIST.map((t) => {
+                const locked = (player.level || 1) < t.unlockLevel
+                const poor = player.leaves < t.cost
+                return (
+                  <button
+                    key={t.key}
+                    className={'tree-buy' + (locked ? ' locked' : '')}
+                    disabled={locked || poor}
+                    onClick={() => choosePlant(t.key)}
+                  >
+                    <span className="big-emoji">{t.emoji}</span>
+                    <span className="tree-buy-name">{t.name}</span>
+                    {locked ? (
+                      <span className="tree-buy-lock">🔒 Lvl {t.unlockLevel}</span>
+                    ) : (
+                      <>
+                        <span className="tree-buy-cost">🍃 {t.cost}</span>
+                        <span className="tree-buy-yield">×{t.capacity} · sells 🍃 {t.sell}</span>
+                      </>
+                    )}
+                  </button>
+                )
+              })}
             </div>
             <button className="btn ghost" onClick={() => setPlanting(null)}>
               Cancel

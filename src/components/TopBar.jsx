@@ -1,7 +1,15 @@
+import { levelProgress } from '../game/logic.js'
+
 export default function TopBar({ player, onSignOut }) {
+  const prog = levelProgress(player.xp || 0)
   return (
     <header className="topbar">
-      <div className="brand">🌳 Grow&nbsp;&amp;&nbsp;Steal</div>
+      <div className="lvl-badge" title={`${prog.into}/${prog.span} XP to next level`}>
+        <span className="lvl-num">Lv {prog.level}</span>
+        <span className="xp-bar">
+          <span className="xp-fill" style={{ width: `${Math.min(100, prog.frac * 100)}%` }} />
+        </span>
+      </div>
       <div className="wallet">
         <span className="coin leaf" title="Leaves">🍃 {player.leaves}</span>
         <span className="coin gold" title="Gold leaves">🍂 {player.gold}</span>

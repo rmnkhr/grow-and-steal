@@ -1,4 +1,15 @@
-import { TREES, WATER_DURATION_MS, PLOT_COUNT, PLOT_UNLOCK_COST } from './config.js'
+import {
+  TREES,
+  WATER_DURATION_MS,
+  PLOT_COUNT,
+  PLOT_UNLOCK_COST,
+  START_LEAVES,
+  START_GOLD,
+  LEVEL_XP,
+  LEVEL_XP_STEP,
+  LEVELUP_GOLD,
+  LEVELUP_LEAVES,
+} from './config.js'
 
 // A tree stored in Firestore looks like:
 // { type, plantedAt, waterUntil, fruit, lastTick }
@@ -15,8 +26,10 @@ export function newPlayer(user) {
   return {
     displayName: user.displayName || 'Gardener',
     photoURL: user.photoURL || '',
-    leaves: 60,
-    gold: 3,
+    leaves: START_LEAVES,
+    gold: START_GOLD,
+    level: 1,
+    xp: 0,
     fenceLevel: 0,
     plots,
     inventory: {}, // { apple: n, peach: n, ... } harvested + stolen fruit
@@ -26,6 +39,44 @@ export function newPlayer(user) {
     createdAt: Date.now(),
     lastActive: Date.now(),
   }
+}
+
+// ---- Levelling ---------------------------------------------------------------
+
+// Cumulative XP required to reach a given level (level >= 1).
+export function xpForLevel(level) {
+  if (level <= LEVEL_XP.length) return LEVEL_XP[level - 1]
+  return LEVEL_XP[LEVEL_XP.length - 1] + (level - LEVEL_XP.length) * LEVEL_XP_STEP
+}
+
+// Which level a given XP total corresponds to.
+export function levelForXp(xp) {
+  let level = 1
+  while (xp >= xpForLevel(level + 1)) level++
+  return level
+}
+
+// Progress within the current level, for the XP bar. Returns 0..1.
+export function levelProgress(xp) {
+  const lvl = levelForXp(xp)
+  const base = xpForLevel(lvl)
+  const next = xpForLevel(lvl + 1)
+  return { level: lvl, into: xp - base, span: next - base, frac: (xp - base) / (next - base) }
+}
+
+// Apply an XP gain, returning the fields that changed (including level-up
+// rewards). Pure: safe to call on the client and inside a Firestore transaction.
+export function grantXp(player, amount) {
+  const xp = (player.xp || 0) + amount
+  const oldLevel = player.level || levelForXp(player.xp || 0)
+  const newLevel = levelForXp(xp)
+  let gold = player.gold || 0
+  let leaves = player.leaves || 0
+  for (let l = oldLevel + 1; l <= newLevel; l++) {
+    gold += LEVELUP_GOLD
+    leaves += LEVELUP_LEAVES
+  }
+  return { xp, level: newLevel, gold, leaves, leveledUp: newLevel > oldLevel, newLevel }
 }
 
 // Pure growth calculation. Returns an updated tree object + how much fruit grew.

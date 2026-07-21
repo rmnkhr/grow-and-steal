@@ -1,6 +1,14 @@
 import { TREES } from '../game/config.js'
 import { computeTree, isWatered, secondsToNextFruit } from '../game/logic.js'
 
+function fmt(s) {
+  if (s == null) return ''
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return r ? `${m}m ${String(r).padStart(2, '0')}s` : `${m}m`
+}
+
 // Renders a single garden plot. Read-only mode is used in the Neighborhood view.
 export default function Plot({ plot, now, onPlant, onWater, onHarvest, onUnlock, unlockCost, readOnly }) {
   if (!plot.unlocked) {
@@ -45,7 +53,7 @@ export default function Plot({ plot, now, onPlant, onWater, onHarvest, onUnlock,
 
       {!watered && <div className="status thirsty">💧 thirsty!</div>}
       {watered && !full && nextIn != null && (
-        <div className="status">🌱 next {nextIn}s</div>
+        <div className="status">🌱 next {fmt(nextIn)}</div>
       )}
       {full && <div className="status ripe">✨ full!</div>}
 

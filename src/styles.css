@@ -49,6 +49,18 @@ body {
   position: sticky; top: 0; z-index: 5;
 }
 .brand { font-size: 20px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 var(--grass-dark); }
+
+.lvl-badge { display: flex; flex-direction: column; gap: 2px; }
+.lvl-num {
+  font-size: 15px; color: #fff; text-shadow: 1px 1px 0 var(--grass-dark);
+  line-height: 1;
+}
+.xp-bar {
+  width: 78px; height: 8px; background: rgba(255,255,255,.5);
+  border: 2px solid var(--line); border-radius: 6px; overflow: hidden;
+}
+.xp-fill { display: block; height: 100%; background: var(--gold); transition: width .3s; }
+
 .wallet { margin-left: auto; display: flex; gap: 6px; }
 .coin {
   background: var(--paper); border: 2px solid var(--line); border-radius: 14px;
@@ -176,11 +188,14 @@ button.plot { cursor: pointer; }
   border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center;
   gap: 2px; box-shadow: var(--shadow);
 }
-.tree-buy:disabled { opacity: .45; }
+.tree-buy:disabled { opacity: .5; }
+.tree-buy.locked { background: repeating-linear-gradient(45deg, #efefef, #efefef 8px, #e4e4e4 8px, #e4e4e4 16px); }
 .big-emoji { font-size: 40px; }
+.tree-buy.locked .big-emoji { filter: grayscale(1); opacity: .6; }
 .tree-buy-name { font-size: 18px; }
 .tree-buy-cost { color: var(--grass-dark); font-weight: 700; }
 .tree-buy-yield { font-size: 13px; color: #999; }
+.tree-buy-lock { font-size: 15px; color: #b06a00; font-weight: 700; }
 
 /* ---------- Shop ---------- */
 .section-title { font-family: 'Gochi Hand', cursive; font-size: 34px; margin: 4px 0 16px; color: var(--grass-dark); }
@@ -237,7 +252,11 @@ button.plot { cursor: pointer; }
 .rank-row.me { background: #eaf6df; border-color: var(--grass-dark); }
 .rank-num { font-size: 22px; width: 34px; text-align: center; }
 .rank-name { flex: 1; font-size: 18px; }
-.rank-score { font-weight: 700; color: var(--grass-dark); }
+.rank-lvl {
+  font-size: 14px; background: var(--gold); color: #fff; border: 2px solid var(--line);
+  border-radius: 10px; padding: 0 8px;
+}
+.rank-score { font-weight: 700; color: var(--grass-dark); min-width: 34px; text-align: right; }
 
 /* ---------- Toast ---------- */
 .toast {

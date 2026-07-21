@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { collection, getDocs, limit, query } from 'firebase/firestore'
 import { db } from '../firebase.js'
 
-const score = (p) => (p.harvested || 0) + (p.stolen || 0) * 2 + (p.leaves || 0)
+const score = (p) => (p.harvested || 0) + (p.stolen || 0) * 2
 
 export default function Leaderboard({ uid }) {
   const [rows, setRows] = useState(null)
@@ -12,7 +12,8 @@ export default function Leaderboard({ uid }) {
       const snap = await getDocs(query(collection(db, 'players'), limit(50)))
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => score(b) - score(a))
+        .filter((p) => p.displayName) // real signed-in players only
+        .sort((a, b) => (b.level || 1) - (a.level || 1) || score(b) - score(a))
       setRows(list)
     })()
   }, [])
@@ -31,11 +32,12 @@ export default function Leaderboard({ uid }) {
               <span className="n-avatar fallback">{(p.displayName || '?')[0]}</span>
             )}
             <span className="rank-name">{p.displayName}</span>
+            <span className="rank-lvl">Lv {p.level || 1}</span>
             <span className="rank-score">{score(p)}</span>
           </div>
         ))}
       </div>
-      <p className="hint">Score = harvested 🧺 + stolen 🥷×2 + leaves 🍃</p>
+      <p className="hint">Ranked by level · score = harvested 🧺 + stolen 🥷×2</p>
     </div>
   )
 }
