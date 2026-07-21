@@ -11,6 +11,7 @@ import {
   LEVELUP_LEAVES,
   POTIONS,
   POTION_DURATION_MS,
+  SAW_LIMIT,
 } from './config.js'
 
 // A tree stored in Firestore looks like:
@@ -191,6 +192,15 @@ export function waterTree(tree, now, opts = {}) {
 // How many plots currently hold a tree (used for map-spot ownership).
 export function countTrees(plots) {
   return (plots || []).filter((p) => p.tree).length
+}
+
+// Saw rate-limit bookkeeping. Given a player's log of recent saw timestamps,
+// returns how many saws remain in the window and when a slot next frees up.
+export function sawWindow(player, now) {
+  const recent = (player.sawLog || []).filter((t) => now - t < SAW_LIMIT.windowMs)
+  const left = Math.max(0, SAW_LIMIT.max - recent.length)
+  const nextInMs = left > 0 || recent.length === 0 ? 0 : SAW_LIMIT.windowMs - (now - Math.min(...recent))
+  return { recent, left, max: SAW_LIMIT.max, nextInMs }
 }
 
 export function nextPlotCost(plots) {

@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
 import { collection, doc, onSnapshot, runTransaction } from 'firebase/firestore'
 import { db } from '../firebase.js'
-import { TREES, STEAL_BASE_SHARE, STEAL_COOLDOWN_MS, FENCE, XP_PER_STEAL, SAW } from '../game/config.js'
-import { computeTree, grantXp, countTrees } from '../game/logic.js'
+import { TREES, STEAL_BASE_SHARE, STEAL_COOLDOWN_MS, FENCE, XP_PER_STEAL, SAW, SAW_LIMIT } from '../game/config.js'
+import { computeTree, grantXp, countTrees, sawWindow } from '../game/logic.js'
+
+function fmtMins(ms) {
+  const m = Math.ceil(ms / 60000)
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`
+}
 import useNow from '../game/useNow.js'
 import Plot from './Plot.jsx'
 
@@ -22,7 +27,8 @@ export default function GardenVisit({ uid, me, targetUid, onBack, showToast }) {
     })
   }, [targetUid])
 
-  const canSaw = (me.level || 1) >= SAW.unlockLevel && (me.gasoline || 0) >= SAW.fuelCost
+  const sawLeft = sawWindow(me, now).left
+  const canSaw = (me.level || 1) >= SAW.unlockLevel && (me.gasoline || 0) >= SAW.fuelCost && sawLeft > 0
   const well = !!target?.hasWell
 
   const raid = async (plotIdx) => {
@@ -79,7 +85,9 @@ export default function GardenVisit({ uid, me, targetUid, onBack, showToast }) {
   const saw = async (plotIdx) => {
     if ((me.level || 1) < SAW.unlockLevel) return showToast(`Sawing unlocks at level ${SAW.unlockLevel}`)
     if ((me.gasoline || 0) < SAW.fuelCost) return showToast('Need ⛽ gasoline — buy it in the Shop')
-    if (!window.confirm(`Cut down this tree with the ${SAW.emoji} saw? This destroys it for good.`)) return
+    const w = sawWindow(me, Date.now())
+    if (w.left <= 0) return showToast(`🪚 Saw's overheating! ${w.max}/hour max — rest ${fmtMins(w.nextInMs)}`)
+    if (!window.confirm(`Cut down this tree with the ${SAW.emoji} saw? (${w.left} of ${w.max} saws left this hour)`)) return
     try {
       const info = await runTransaction(db, async (tx) => {
         const targetRef = doc(db, 'players', targetUid)
@@ -90,6 +98,9 @@ export default function GardenVisit({ uid, me, targetUid, onBack, showToast }) {
         const t = tSnap.data()
         const meNow = mSnap.data()
         if ((meNow.gasoline || 0) < SAW.fuelCost) throw new Error('nofuel')
+        const nowMsPre = Date.now()
+        const sw = sawWindow(meNow, nowMsPre)
+        if (sw.left <= 0) throw new Error('cooldown')
         const plotsT = (t.plots || []).map((p) => ({ ...p }))
         const plot = plotsT[plotIdx]
         if (!plot || !plot.tree) throw new Error('no-tree')
@@ -118,6 +129,7 @@ export default function GardenVisit({ uid, me, targetUid, onBack, showToast }) {
         tx.update(meRef, {
           inventory: inv, gasoline: (meNow.gasoline || 0) - SAW.fuelCost,
           stolen: (meNow.stolen || 0) + grabbed,
+          sawLog: [...sw.recent, nowMs], // prune old + record this saw
           xp: xp.xp, level: xp.level, gold: xp.gold, leaves: xp.leaves, lastActive: nowMs,
         })
         return { grabbed, type, losesSpot }
@@ -130,7 +142,7 @@ export default function GardenVisit({ uid, me, targetUid, onBack, showToast }) {
             : `${SAW.emoji} Timber! Tree cut down`,
       )
     } catch (e) {
-      showToast({ nofuel: 'Out of ⛽ gasoline', 'no-tree': 'No tree there', gone: 'That gardener vanished' }[e.message] || 'Saw jammed')
+      showToast({ nofuel: 'Out of ⛽ gasoline', 'no-tree': 'No tree there', gone: 'That gardener vanished', cooldown: `🪚 Saw's overheating — ${SAW_LIMIT.max}/hour max` }[e.message] || 'Saw jammed')
     }
   }
 
@@ -150,7 +162,9 @@ export default function GardenVisit({ uid, me, targetUid, onBack, showToast }) {
           <div className="visit-name">{target.displayName}'s garden</div>
           <div className="muted">
             {well && '⛲ '}🛡️ fence lvl {target.fenceLevel || 0} · 🌳 {countTrees(plots)} trees · 🥷 steal
-            {canSaw ? ` · ${SAW.emoji} saw (⛽${me.gasoline})` : ''}
+            {(me.level || 1) >= SAW.unlockLevel
+              ? ` · ${SAW.emoji} ${sawLeft}/${SAW_LIMIT.max} saws left`
+              : ''}
           </div>
         </div>
       </div>

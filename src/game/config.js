@@ -89,6 +89,8 @@ export const WELL = { cost: 250, emoji: '⛲', unlockLevel: 3 }
 // taking whatever fruit was on it. Faithful to the drawing's later levels.
 export const GASOLINE = { emoji: '⛽', cost: 50 } // leaves per 1 fuel
 export const SAW = { emoji: '🪚', fuelCost: 1, unlockLevel: 5 }
+// Rate limit: a player may only fell so many trees per rolling window.
+export const SAW_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 } // 5 saws / hour
 
 // ---- Coop map / shared territory ---------------------------------------------
 // A single shared 5×5 grid where every player holds ONE spot (their foothold).
