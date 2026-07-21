@@ -1,13 +1,24 @@
 import { useState } from 'react'
-import { TREES, TREE_LIST, XP_PER_HARVEST, LEVELUP_GOLD, LEVELUP_LEAVES } from '../game/config.js'
-import { computeTree, plantTree, waterTree, nextPlotCost, grantXp } from '../game/logic.js'
+import {
+  TREES,
+  TREE_LIST,
+  XP_PER_HARVEST,
+  LEVELUP_GOLD,
+  LEVELUP_LEAVES,
+  POTIONS,
+  POTION_LIST,
+} from '../game/config.js'
+import { computeTree, plantTree, waterTree, nextPlotCost, grantXp, applyPotion } from '../game/logic.js'
 import useNow from '../game/useNow.js'
 import Plot from './Plot.jsx'
 
 export default function Garden({ player, savePlayer, showToast }) {
   const now = useNow(1000)
   const [planting, setPlanting] = useState(null) // plot index awaiting a tree choice
+  const [potionFor, setPotionFor] = useState(null) // plot index awaiting a potion choice
 
+  const well = !!player.hasWell
+  const potionsOwned = player.potions || {}
   const plots = player.plots || []
   const inventory = player.inventory || {}
   const basketCount = Object.values(inventory).reduce((a, b) => a + b, 0)
@@ -35,13 +46,23 @@ export default function Garden({ player, savePlayer, showToast }) {
   }
 
   const water = async (idx) => {
-    const next = updatePlot(idx, (p) => (p.tree = waterTree(p.tree, Date.now())))
+    const next = updatePlot(idx, (p) => (p.tree = waterTree(p.tree, Date.now(), { well })))
     await savePlayer({ plots: next })
+  }
+
+  const usePotion = async (kind) => {
+    const idx = potionFor
+    setPotionFor(null)
+    if ((potionsOwned[kind] || 0) < 1) return showToast('You have none of that potion')
+    const next = updatePlot(idx, (p) => (p.tree = applyPotion(p.tree, kind, Date.now(), { well })))
+    const pot = { ...potionsOwned, [kind]: potionsOwned[kind] - 1 }
+    await savePlayer({ plots: next, potions: pot })
+    showToast(`${POTIONS[kind].emoji} ${POTIONS[kind].name} applied!`)
   }
 
   const harvest = async (idx) => {
     const nowMs = Date.now()
-    const { tree } = computeTree(plots[idx].tree, nowMs)
+    const { tree } = computeTree(plots[idx].tree, nowMs, { well })
     const picked = tree.fruit || 0
     if (picked === 0) return
     const type = tree.type
@@ -99,11 +120,13 @@ export default function Garden({ player, savePlayer, showToast }) {
             key={plot.id}
             plot={plot}
             now={now}
+            well={well}
             unlockCost={unlockInfo && unlockInfo.idx === plot.id ? unlockInfo.cost : null}
             onPlant={() => setPlanting(plot.id)}
             onWater={() => water(plot.id)}
             onHarvest={() => harvest(plot.id)}
             onUnlock={() => unlock(plot.id)}
+            onPotion={() => setPotionFor(plot.id)}
           />
         ))}
       </div>
@@ -139,6 +162,36 @@ export default function Garden({ player, savePlayer, showToast }) {
               })}
             </div>
             <button className="btn ghost" onClick={() => setPlanting(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {potionFor !== null && (
+        <div className="modal-backdrop" onClick={() => setPotionFor(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>✨ Potions (зілля)</h3>
+            <p className="muted">Use a potion on this tree · buy more in the Shop</p>
+            <div className="tree-shop">
+              {POTION_LIST.map((p) => {
+                const owned = potionsOwned[p.key] || 0
+                return (
+                  <button
+                    key={p.key}
+                    className="tree-buy"
+                    disabled={owned < 1}
+                    onClick={() => usePotion(p.key)}
+                  >
+                    <span className="big-emoji">{p.emoji}</span>
+                    <span className="tree-buy-name">{p.name}</span>
+                    <span className="tree-buy-yield">{p.desc}</span>
+                    <span className="tree-buy-cost">owned: {owned}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <button className="btn ghost" onClick={() => setPotionFor(null)}>
               Cancel
             </button>
           </div>

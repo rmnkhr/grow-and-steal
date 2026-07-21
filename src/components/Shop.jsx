@@ -1,17 +1,45 @@
-import { FENCE, GOLD_TO_LEAVES } from '../game/config.js'
+import {
+  FENCE,
+  GOLD_TO_LEAVES,
+  WELL,
+  GASOLINE,
+  SAW,
+  POTION_LIST,
+} from '../game/config.js'
 
 export default function Shop({ player, savePlayer, showToast }) {
   const lvl = player.fenceLevel || 0
   const atMax = lvl >= FENCE.maxLevel
   const nextCost = atMax ? null : FENCE.cost[lvl + 1]
   const protection = Math.round(lvl * FENCE.protectionPerLevel * 100)
+  const level = player.level || 1
+  const potions = player.potions || {}
 
-  const buyFence = async () => {
-    if (atMax) return
-    if (player.leaves < nextCost) return showToast('Not enough 🍃 leaves')
-    await savePlayer({ fenceLevel: lvl + 1, leaves: player.leaves - nextCost })
-    showToast('Fence upgraded! 🛡️ Neighbours steal less now.')
+  const buy = async (cost, patch, msg) => {
+    if (player.leaves < cost) return showToast('Not enough 🍃 leaves')
+    await savePlayer({ leaves: player.leaves - cost, ...patch })
+    showToast(msg)
   }
+
+  const buyFence = () => {
+    if (atMax) return
+    buy(nextCost, { fenceLevel: lvl + 1 }, 'Fence upgraded! 🛡️ Neighbours steal less now.')
+  }
+
+  const buyWell = () => {
+    if (level < WELL.unlockLevel) return showToast(`Well unlocks at level ${WELL.unlockLevel}`)
+    buy(WELL.cost, { hasWell: true }, '⛲ Well built! Your whole garden waters itself now.')
+  }
+
+  const buyGasoline = () =>
+    buy(GASOLINE.cost, { gasoline: (player.gasoline || 0) + 1 }, `${GASOLINE.emoji} +1 gasoline`)
+
+  const buyPotion = (p) =>
+    buy(
+      p.cost,
+      { potions: { ...potions, [p.key]: (potions[p.key] || 0) + 1 } },
+      `${p.emoji} Bought ${p.name} potion`,
+    )
 
   const sellGold = async () => {
     if ((player.gold || 0) < 1) return showToast('No 🍂 gold leaves to exchange')
@@ -23,13 +51,28 @@ export default function Shop({ player, savePlayer, showToast }) {
     <div className="shop">
       <h2 className="section-title">🛒 Shop</h2>
 
+      <h3 className="shop-group">🏡 Garden</h3>
+      <div className="shop-card">
+        <div className="shop-icon">⛲</div>
+        <div className="shop-body">
+          <div className="shop-name">Well (колодязь)</div>
+          <div className="muted">
+            {player.hasWell ? 'Built — garden auto-waters' : `Auto-waters everything · needs Lv ${WELL.unlockLevel}`}
+          </div>
+        </div>
+        {player.hasWell ? (
+          <div className="pill done">OWNED</div>
+        ) : (
+          <button className="btn" onClick={buyWell} disabled={player.leaves < WELL.cost || level < WELL.unlockLevel}>
+            🍃 {WELL.cost}
+          </button>
+        )}
+      </div>
       <div className="shop-card">
         <div className="shop-icon">🛡️</div>
         <div className="shop-body">
           <div className="shop-name">Fence (забор)</div>
-          <div className="muted">
-            Level {lvl}/{FENCE.maxLevel} · blocks {protection}% of raids
-          </div>
+          <div className="muted">Level {lvl}/{FENCE.maxLevel} · blocks {protection}% of raids</div>
         </div>
         {atMax ? (
           <div className="pill done">MAX</div>
@@ -40,6 +83,35 @@ export default function Shop({ player, savePlayer, showToast }) {
         )}
       </div>
 
+      <h3 className="shop-group">✨ Potions (зілля)</h3>
+      {POTION_LIST.map((p) => (
+        <div className="shop-card" key={p.key}>
+          <div className="shop-icon">{p.emoji}</div>
+          <div className="shop-body">
+            <div className="shop-name">{p.name} <span className="owned-tag">×{potions[p.key] || 0}</span></div>
+            <div className="muted">{p.desc}</div>
+          </div>
+          <button className="btn" onClick={() => buyPotion(p)} disabled={player.leaves < p.cost}>
+            🍃 {p.cost}
+          </button>
+        </div>
+      ))}
+
+      <h3 className="shop-group">{SAW.emoji} Raiding gear</h3>
+      <div className="shop-card">
+        <div className="shop-icon">⛽</div>
+        <div className="shop-body">
+          <div className="shop-name">Gasoline (бензин) <span className="owned-tag">×{player.gasoline || 0}</span></div>
+          <div className="muted">
+            Fuel to saw down a neighbour's tree · sawing unlocks at Lv {SAW.unlockLevel}
+          </div>
+        </div>
+        <button className="btn" onClick={buyGasoline} disabled={player.leaves < GASOLINE.cost}>
+          🍃 {GASOLINE.cost}
+        </button>
+      </div>
+
+      <h3 className="shop-group">💱 Exchange</h3>
       <div className="shop-card">
         <div className="shop-icon">🍂</div>
         <div className="shop-body">
@@ -50,11 +122,6 @@ export default function Shop({ player, savePlayer, showToast }) {
           Trade
         </button>
       </div>
-
-      <p className="hint">
-        🌱 Tip: plant trees & clear new plots from the <b>Garden</b> tab. Water keeps fruit
-        growing — a thirsty 🍂 tree stops producing!
-      </p>
     </div>
   )
 }

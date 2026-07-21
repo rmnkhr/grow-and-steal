@@ -169,8 +169,12 @@ button.plot { cursor: pointer; }
   padding: 2px 8px; cursor: pointer; background: #fff; box-shadow: 2px 2px 0 rgba(0,0,0,.12);
 }
 .mini.water { background: #cfe9ff; }
+.mini.potion { background: #eBD9ff; }
 .mini.harvest { background: #ffe6a8; }
 .mini:disabled { opacity: .4; }
+
+.boost-row { position: absolute; top: 4px; left: 6px; display: flex; gap: 2px; font-size: 14px; }
+.boost { filter: drop-shadow(0 1px 0 #fff); }
 
 /* ---------- Modal / tree shop ---------- */
 .modal-backdrop {
@@ -204,9 +208,17 @@ button.plot { cursor: pointer; }
   border: 2px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 12px;
   box-shadow: var(--shadow);
 }
+.shop-group {
+  font-family: 'Gochi Hand', cursive; font-size: 24px; margin: 18px 0 8px;
+  color: var(--ink);
+}
 .shop-icon { font-size: 34px; }
 .shop-body { flex: 1; }
 .shop-name { font-size: 19px; }
+.owned-tag {
+  font-size: 14px; background: #eee; border: 1px solid var(--line); border-radius: 8px;
+  padding: 0 6px; color: #555; margin-left: 4px;
+}
 .muted { color: #8a8a8a; font-size: 15px; }
 .pill.done { background: var(--grass-dark); color: #fff; border-radius: 12px; padding: 4px 12px; }
 .hint {
@@ -232,12 +244,16 @@ button.plot { cursor: pointer; }
 .visit-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .visit-name { font-size: 22px; }
 .raid-wrap { position: relative; }
-.raid-btn {
+.raid-actions {
   position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  display: flex; gap: 4px;
+}
+.raid-btn {
   font-family: inherit; font-size: 13px; background: var(--danger); color: #fff;
   border: 2px solid var(--line); border-radius: 12px; padding: 3px 10px; cursor: pointer;
   box-shadow: 2px 2px 0 rgba(0,0,0,.2); white-space: nowrap;
 }
+.raid-btn.saw { background: #7a4a1e; }
 .raid-wrap.raidable .plot { border-color: var(--danger); }
 .empty-state {
   background: #fff; border: 2px dashed var(--line); border-radius: 16px;

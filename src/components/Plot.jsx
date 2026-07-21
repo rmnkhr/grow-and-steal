@@ -1,5 +1,5 @@
 import { TREES } from '../game/config.js'
-import { computeTree, isWatered, secondsToNextFruit } from '../game/logic.js'
+import { computeTree, isWatered, secondsToNextFruit, effectiveCapacity } from '../game/logic.js'
 
 function fmt(s) {
   if (s == null) return ''
@@ -10,7 +10,10 @@ function fmt(s) {
 }
 
 // Renders a single garden plot. Read-only mode is used in the Neighborhood view.
-export default function Plot({ plot, now, onPlant, onWater, onHarvest, onUnlock, unlockCost, readOnly }) {
+// `well` = the owner of this plot has a well (auto-water).
+export default function Plot({ plot, now, well, onPlant, onWater, onHarvest, onUnlock, onPotion, unlockCost, readOnly }) {
+  const opts = { well }
+
   if (!plot.unlocked) {
     return (
       <button
@@ -34,16 +37,25 @@ export default function Plot({ plot, now, onPlant, onWater, onHarvest, onUnlock,
   }
 
   const def = TREES[plot.tree.type]
-  const { tree } = computeTree(plot.tree, now)
-  const watered = isWatered(tree, now)
+  const { tree } = computeTree(plot.tree, now, opts)
+  const watered = isWatered(tree, now, opts)
   const fruit = tree.fruit || 0
-  const full = fruit >= def.capacity
-  const nextIn = secondsToNextFruit(tree, now)
+  const cap = effectiveCapacity(tree, now)
+  const full = fruit >= cap
+  const nextIn = secondsToNextFruit(tree, now, opts)
+  const b = tree.boosts || {}
 
-  const stage = fruit >= def.capacity ? 'ripe' : fruit > 0 ? 'growing' : watered ? 'sprout' : 'dry'
+  const stage = full ? 'ripe' : fruit > 0 ? 'growing' : watered ? 'sprout' : 'dry'
 
   return (
     <div className={'plot tree stage-' + stage}>
+      <div className="boost-row">
+        {well && <span className="boost" title="Well: auto-watered">⛲</span>}
+        {b.speedUntil > now && <span className="boost" title="Speed">⚡</span>}
+        {b.fertilityUntil > now && <span className="boost" title="Fertility">🐝</span>}
+        {b.autoWaterUntil > now && !well && <span className="boost" title="Self-watering">🌀</span>}
+      </div>
+
       <div className="tree-emoji">
         <span className="canopy">{watered ? '🌳' : '🍂'}</span>
         {fruit > 0 && <span className="fruit-badge">{def.emoji} {fruit}</span>}
@@ -52,14 +64,13 @@ export default function Plot({ plot, now, onPlant, onWater, onHarvest, onUnlock,
       <div className="tree-name">{def.name}</div>
 
       {!watered && <div className="status thirsty">💧 thirsty!</div>}
-      {watered && !full && nextIn != null && (
-        <div className="status">🌱 next {fmt(nextIn)}</div>
-      )}
+      {watered && !full && nextIn != null && <div className="status">🌱 next {fmt(nextIn)}</div>}
       {full && <div className="status ripe">✨ full!</div>}
 
       {!readOnly && (
         <div className="tree-actions">
-          <button className="mini water" onClick={onWater}>💧</button>
+          {!well && <button className="mini water" onClick={onWater}>💧</button>}
+          <button className="mini potion" onClick={onPotion}>✨</button>
           <button className="mini harvest" onClick={onHarvest} disabled={fruit === 0}>
             🧺 {fruit}
           </button>

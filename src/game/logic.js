@@ -9,6 +9,8 @@ import {
   LEVEL_XP_STEP,
   LEVELUP_GOLD,
   LEVELUP_LEAVES,
+  POTIONS,
+  POTION_DURATION_MS,
 } from './config.js'
 
 // A tree stored in Firestore looks like:
@@ -31,6 +33,9 @@ export function newPlayer(user) {
     level: 1,
     xp: 0,
     fenceLevel: 0,
+    hasWell: false, // ⛲ auto-waters the whole garden
+    potions: {}, // { speed: n, fertility: n, drought: n } owned potions
+    gasoline: 0, // ⛽ fuel for sawing down neighbours' trees
     plots,
     inventory: {}, // { apple: n, peach: n, ... } harvested + stolen fruit
     harvested: 0, // lifetime fruit collected (for leaderboard/rank)
@@ -79,53 +84,92 @@ export function grantXp(player, amount) {
   return { xp, level: newLevel, gold, leaves, leveledUp: newLevel > oldLevel, newLevel }
 }
 
+// A boost is active if its "until" timestamp is in the future.
+const active = (until, now) => !!until && until > now
+
+// Effective fruit capacity — the fertility potion (🐝) raises it by 50%.
+export function effectiveCapacity(tree, now) {
+  const def = TREES[tree.type]
+  const b = tree.boosts || {}
+  return active(b.fertilityUntil, now)
+    ? Math.ceil(def.capacity * POTIONS.fertility.factor)
+    : def.capacity
+}
+
+// The timestamp until which a tree counts as watered. A well (⛲) waters
+// forever; the self-water potion (🌀) waters until its own expiry.
+function wateredUntil(tree, opts) {
+  const b = tree.boosts || {}
+  if (opts && opts.well) return Infinity
+  return Math.max(tree.waterUntil || 0, b.autoWaterUntil || 0)
+}
+
+// Current seconds-per-fruit, halved while the speed potion (⚡) is active.
+function currentIntervalMs(tree, now) {
+  const def = TREES[tree.type]
+  const b = tree.boosts || {}
+  const speed = active(b.speedUntil, now) ? POTIONS.speed.factor : 1
+  return (def.intervalSec * 1000) / speed
+}
+
 // Pure growth calculation. Returns an updated tree object + how much fruit grew.
-// Fruit only accrues during the watered window (waterUntil).
-export function computeTree(tree, now) {
+// Fruit only accrues while the tree is watered (well / rain window / 🌀 potion).
+// `opts.well` = the OWNER has a well (whole-garden auto-water).
+export function computeTree(tree, now, opts = {}) {
   if (!tree) return { tree: null, gained: 0 }
   const def = TREES[tree.type]
   if (!def) return { tree, gained: 0 }
 
-  const intervalMs = def.intervalSec * 1000
+  const intervalMs = currentIntervalMs(tree, now)
+  const cap = effectiveCapacity(tree, now)
+  const wUntil = wateredUntil(tree, opts)
   const lastTick = tree.lastTick || tree.plantedAt
-  const effectiveNow = Math.min(now, tree.waterUntil || 0)
+  const effectiveNow = Math.min(now, wUntil)
 
   let fruit = tree.fruit || 0
   let newLastTick = lastTick
   let gained = 0
 
-  if (effectiveNow > lastTick && fruit < def.capacity) {
+  if (effectiveNow > lastTick && fruit < cap) {
     const ticks = Math.floor((effectiveNow - lastTick) / intervalMs)
     if (ticks > 0) {
-      gained = Math.min(ticks, def.capacity - fruit)
+      gained = Math.min(ticks, cap - fruit)
       fruit += gained
       newLastTick = lastTick + gained * intervalMs
     }
   }
   // If the tree is dry, freeze the clock at waterUntil so growth resumes fairly
-  // once re-watered (rather than instantly dumping backlog).
-  if (now > (tree.waterUntil || 0)) {
-    newLastTick = Math.max(newLastTick, tree.waterUntil || newLastTick)
+  // once re-watered (rather than instantly dumping backlog). (No-op for wells.)
+  if (now > wUntil) {
+    newLastTick = Math.max(newLastTick, wUntil)
   }
 
   return { tree: { ...tree, fruit, lastTick: newLastTick }, gained }
 }
 
-export function isWatered(tree, now) {
-  return !!tree && (tree.waterUntil || 0) > now
+export function isWatered(tree, now, opts = {}) {
+  return !!tree && wateredUntil(tree, opts) > now
 }
 
 // Seconds until the next fruit ripens (for the countdown UI). null if dry/full.
-export function secondsToNextFruit(tree, now) {
+export function secondsToNextFruit(tree, now, opts = {}) {
   if (!tree) return null
-  const def = TREES[tree.type]
-  const { tree: t, gained } = computeTree(tree, now)
-  void gained
-  if (t.fruit >= def.capacity) return null
-  if (!isWatered(t, now)) return null
-  const intervalMs = def.intervalSec * 1000
+  const { tree: t } = computeTree(tree, now, opts)
+  if (t.fruit >= effectiveCapacity(t, now)) return null
+  if (!isWatered(t, now, opts)) return null
+  const intervalMs = currentIntervalMs(t, now)
   const elapsed = now - (t.lastTick || t.plantedAt)
   return Math.max(0, Math.ceil((intervalMs - elapsed) / 1000))
+}
+
+// Apply a potion to a tree — settle current growth first, then extend the boost.
+export function applyPotion(tree, kind, now, opts = {}) {
+  const { tree: settled } = computeTree(tree, now, opts)
+  const boosts = { ...(settled.boosts || {}) }
+  const until = now + POTION_DURATION_MS
+  const field = { speed: 'speedUntil', fertility: 'fertilityUntil', drought: 'autoWaterUntil' }[kind]
+  boosts[field] = Math.max(boosts[field] || 0, until)
+  return { ...settled, boosts }
 }
 
 export function plantTree(type, now) {
@@ -138,9 +182,9 @@ export function plantTree(type, now) {
   }
 }
 
-export function waterTree(tree, now) {
+export function waterTree(tree, now, opts = {}) {
   // Settle current growth first, then extend the watered window from `now`.
-  const { tree: settled } = computeTree(tree, now)
+  const { tree: settled } = computeTree(tree, now, opts)
   return { ...settled, waterUntil: now + WATER_DURATION_MS }
 }
 

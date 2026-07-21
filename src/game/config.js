@@ -70,5 +70,25 @@ export const FENCE = {
 export const STEAL_BASE_SHARE = 0.4
 export const STEAL_COOLDOWN_MS = 5 * 60 * 1000 // 5 minutes per neighbour
 
+// ---- Potions / зілля (timed tree boosts) ------------------------------------
+// Bought in the Shop, applied to one tree; effect lasts a while.
+export const POTION_DURATION_MS = 30 * 60 * 1000 // 30 minutes
+export const POTIONS = {
+  speed: { key: 'speed', name: 'Speed', emoji: '⚡', cost: 120, factor: 2, desc: '2× faster fruit (best while you watch)' },
+  fertility: { key: 'fertility', name: 'Fertility', emoji: '🐝', cost: 150, factor: 1.5, desc: '+50% fruit capacity' },
+  drought: { key: 'drought', name: 'Self-water', emoji: '🌀', cost: 100, desc: 'Needs no water' },
+}
+export const POTION_LIST = Object.values(POTIONS)
+
+// ---- Well / колодязь ---------------------------------------------------------
+// A one-time building that keeps your WHOLE garden watered automatically.
+export const WELL = { cost: 250, emoji: '⛲', unlockLevel: 3 }
+
+// ---- Saw + gasoline / пила + бензин (offensive raid) -------------------------
+// With fuel, a high-level raider can cut down a neighbour's tree entirely,
+// taking whatever fruit was on it. Faithful to the drawing's later levels.
+export const GASOLINE = { emoji: '⛽', cost: 50 } // leaves per 1 fuel
+export const SAW = { emoji: '🪚', fuelCost: 1, unlockLevel: 5 }
+
 // ---- Currency exchange -------------------------------------------------------
 export const GOLD_TO_LEAVES = 40 // 1 🍂 gold leaf -> 40 🍃 leaves

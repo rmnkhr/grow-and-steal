@@ -10,7 +10,7 @@ import {
   runTransaction,
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
-import { TREES, STEAL_BASE_SHARE, STEAL_COOLDOWN_MS, FENCE, XP_PER_STEAL } from '../game/config.js'
+import { TREES, STEAL_BASE_SHARE, STEAL_COOLDOWN_MS, FENCE, XP_PER_STEAL, SAW } from '../game/config.js'
 import { computeTree, grantXp } from '../game/logic.js'
 import useNow from '../game/useNow.js'
 import Plot from './Plot.jsx'
@@ -108,8 +108,66 @@ export default function Neighborhood({ uid, player, showToast }) {
     }
   }
 
+  const canSaw = (player.level || 1) >= SAW.unlockLevel && (player.gasoline || 0) >= SAW.fuelCost
+
+  const saw = async (plotIdx) => {
+    if ((player.level || 1) < SAW.unlockLevel)
+      return showToast(`Sawing unlocks at level ${SAW.unlockLevel}`)
+    if ((player.gasoline || 0) < SAW.fuelCost) return showToast('Need ⛽ gasoline — buy it in the Shop')
+    if (!window.confirm(`Cut down this tree with the ${SAW.emoji} saw? This destroys it for good.`)) return
+
+    try {
+      const info = await runTransaction(db, async (tx) => {
+        const targetRef = doc(db, 'players', visiting.id)
+        const meRef = doc(db, 'players', uid)
+        const tSnap = await tx.get(targetRef)
+        const mSnap = await tx.get(meRef)
+        if (!tSnap.exists() || !mSnap.exists()) throw new Error('gone')
+
+        const target = tSnap.data()
+        const me = mSnap.data()
+        if ((me.gasoline || 0) < SAW.fuelCost) throw new Error('nofuel')
+        const plotsT = (target.plots || []).map((p) => ({ ...p }))
+        const plot = plotsT[plotIdx]
+        if (!plot || !plot.tree) throw new Error('no-tree')
+
+        const nowMs = Date.now()
+        const { tree } = computeTree(plot.tree, nowMs, { well: target.hasWell })
+        const grabbed = tree.fruit || 0
+        const type = tree.type
+        plot.tree = null // timber! the tree is gone
+
+        const inv = { ...(me.inventory || {}) }
+        if (grabbed > 0) inv[type] = (inv[type] || 0) + grabbed
+        const xp = grantXp(me, grabbed * XP_PER_STEAL)
+
+        tx.update(targetRef, { plots: plotsT })
+        tx.update(meRef, {
+          inventory: inv,
+          gasoline: (me.gasoline || 0) - SAW.fuelCost,
+          stolen: (me.stolen || 0) + grabbed,
+          xp: xp.xp,
+          level: xp.level,
+          gold: xp.gold,
+          leaves: xp.leaves,
+          lastActive: nowMs,
+        })
+        return { grabbed, type }
+      })
+      showToast(
+        info.grabbed > 0
+          ? `${SAW.emoji} Timber! Grabbed ${info.grabbed} ${TREES[info.type].emoji} on the way down`
+          : `${SAW.emoji} Timber! Tree cut down`,
+      )
+    } catch (e) {
+      const map = { nofuel: 'Out of ⛽ gasoline', 'no-tree': 'No tree there', gone: 'That gardener vanished' }
+      showToast(map[e.message] || 'Saw jammed')
+    }
+  }
+
   if (visiting) {
     const plots = visiting.plots || []
+    const well = !!visiting.hasWell
     return (
       <div className="neighbors">
         <button className="btn ghost back" onClick={() => setVisiting(null)}>
@@ -120,21 +178,31 @@ export default function Neighborhood({ uid, player, showToast }) {
           <div>
             <div className="visit-name">{visiting.displayName}'s garden</div>
             <div className="muted">
-              🛡️ fence lvl {visiting.fenceLevel || 0} · tap a fruiting tree to raid 🥷
+              {well && '⛲ '}🛡️ fence lvl {visiting.fenceLevel || 0} · 🥷 steal
+              {canSaw ? ` · ${SAW.emoji} saw (⛽${player.gasoline})` : ''}
             </div>
           </div>
         </div>
         <div className="plot-grid">
           {plots.map((plot) => {
-            const hasFruit =
-              plot.tree && computeTree(plot.tree, now).tree.fruit > 0
+            const hasTree = !!plot.tree
+            const hasFruit = hasTree && computeTree(plot.tree, now, { well }).tree.fruit > 0
             return (
               <div key={plot.id} className={'raid-wrap' + (hasFruit ? ' raidable' : '')}>
-                <Plot plot={plot} now={now} readOnly />
-                {hasFruit && (
-                  <button className="raid-btn" onClick={() => raid(plot.id)}>
-                    🥷 steal
-                  </button>
+                <Plot plot={plot} now={now} well={well} readOnly />
+                {(hasFruit || (hasTree && canSaw)) && (
+                  <div className="raid-actions">
+                    {hasFruit && (
+                      <button className="raid-btn" onClick={() => raid(plot.id)}>
+                        🥷 steal
+                      </button>
+                    )}
+                    {hasTree && canSaw && (
+                      <button className="raid-btn saw" onClick={() => saw(plot.id)}>
+                        {SAW.emoji} saw
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )
@@ -156,7 +224,7 @@ export default function Neighborhood({ uid, player, showToast }) {
       <div className="neighbor-list">
         {neighbors?.map((n) => {
           const fruit = (n.plots || []).reduce(
-            (s, p) => s + (p.tree ? computeTree(p.tree, now).tree.fruit : 0),
+            (s, p) => s + (p.tree ? computeTree(p.tree, now, { well: n.hasWell }).tree.fruit : 0),
             0,
           )
           return (
