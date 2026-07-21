@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import { TREES, TREE_LIST } from '../game/config.js'
+import { computeTree, plantTree, waterTree, nextPlotCost } from '../game/logic.js'
+import useNow from '../game/useNow.js'
+import Plot from './Plot.jsx'
+
+export default function Garden({ player, savePlayer, showToast }) {
+  const now = useNow(1000)
+  const [planting, setPlanting] = useState(null) // plot index awaiting a tree choice
+
+  const plots = player.plots || []
+  const inventory = player.inventory || {}
+  const basketCount = Object.values(inventory).reduce((a, b) => a + b, 0)
+  const basketValue = Object.entries(inventory).reduce(
+    (sum, [type, n]) => sum + (TREES[type]?.sell || 0) * n,
+    0,
+  )
+
+  const updatePlot = (idx, mutate) => {
+    const next = plots.map((p) => ({ ...p }))
+    mutate(next[idx])
+    return next
+  }
+
+  const choosePlant = async (type) => {
+    const def = TREES[type]
+    if (player.leaves < def.cost) return showToast('Not enough 🍃 leaves')
+    const idx = planting
+    setPlanting(null)
+    const next = updatePlot(idx, (p) => (p.tree = plantTree(type, Date.now())))
+    await savePlayer({ plots: next, leaves: player.leaves - def.cost })
+    showToast(`Planted a ${def.name}! ${def.emoji}`)
+  }
+
+  const water = async (idx) => {
+    const next = updatePlot(idx, (p) => (p.tree = waterTree(p.tree, Date.now())))
+    await savePlayer({ plots: next })
+  }
+
+  const harvest = async (idx) => {
+    const nowMs = Date.now()
+    const { tree } = computeTree(plots[idx].tree, nowMs)
+    const picked = tree.fruit || 0
+    if (picked === 0) return
+    const type = tree.type
+    const next = updatePlot(idx, (p) => (p.tree = { ...tree, fruit: 0, lastTick: nowMs }))
+    const inv = { ...inventory, [type]: (inventory[type] || 0) + picked }
+    await savePlayer({ plots: next, inventory: inv, harvested: (player.harvested || 0) + picked })
+    showToast(`Harvested ${picked} ${TREES[type].emoji} into your basket`)
+  }
+
+  const unlock = async (idx) => {
+    const info = nextPlotCost(plots)
+    if (!info || info.idx !== idx) return
+    if (player.leaves < info.cost) return showToast('Not enough 🍃 to clear this plot')
+    const next = updatePlot(idx, (p) => (p.unlocked = true))
+    await savePlayer({ plots: next, leaves: player.leaves - info.cost })
+    showToast('New plot cleared! 🌱')
+  }
+
+  const sellBasket = async () => {
+    if (basketCount === 0) return showToast('Basket is empty')
+    await savePlayer({ inventory: {}, leaves: player.leaves + basketValue })
+    showToast(`Sold ${basketCount} fruit for 🍃 ${basketValue}`)
+  }
+
+  const unlockInfo = nextPlotCost(plots)
+
+  return (
+    <div className="garden">
+      <div className="basket-bar">
+        <div className="basket-info">
+          🧺 Basket: <b>{basketCount}</b> fruit
+          {basketCount > 0 && <span className="basket-value"> · worth 🍃 {basketValue}</span>}
+        </div>
+        <button className="btn small" onClick={sellBasket} disabled={basketCount === 0}>
+          Sell all
+        </button>
+      </div>
+
+      <div className="plot-grid">
+        {plots.map((plot) => (
+          <Plot
+            key={plot.id}
+            plot={plot}
+            now={now}
+            unlockCost={unlockInfo && unlockInfo.idx === plot.id ? unlockInfo.cost : null}
+            onPlant={() => setPlanting(plot.id)}
+            onWater={() => water(plot.id)}
+            onHarvest={() => harvest(plot.id)}
+            onUnlock={() => unlock(plot.id)}
+          />
+        ))}
+      </div>
+
+      {planting !== null && (
+        <div className="modal-backdrop" onClick={() => setPlanting(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>🌳 Tree Shop</h3>
+            <p className="muted">Pick a sapling to plant</p>
+            <div className="tree-shop">
+              {TREE_LIST.map((t) => (
+                <button
+                  key={t.key}
+                  className="tree-buy"
+                  disabled={player.leaves < t.cost}
+                  onClick={() => choosePlant(t.key)}
+                >
+                  <span className="big-emoji">{t.emoji}</span>
+                  <span className="tree-buy-name">{t.name}</span>
+                  <span className="tree-buy-cost">🍃 {t.cost}</span>
+                  <span className="tree-buy-yield">sells 🍃 {t.sell}</span>
+                </button>
+              ))}
+            </div>
+            <button className="btn ghost" onClick={() => setPlanting(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

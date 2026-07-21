@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Each player's garden lives in players/{uid}.
+    match /players/{uid} {
+      // Everyone signed in can browse gardens (needed for neighbours + leaderboard).
+      allow read: if request.auth != null;
+
+      // You can create only your own player document.
+      allow create: if request.auth != null && request.auth.uid == uid;
+
+      // You can fully edit your own doc. To support "stealing", any signed-in
+      // player may also update SOMEONE ELSE'S doc, but only their `plots` field
+      // (this is how a raid removes fruit from a neighbour's tree).
+      allow update: if request.auth != null && (
+        request.auth.uid == uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plots'])
+      );
+
+      allow delete: if false;
+    }
+  }
+}
