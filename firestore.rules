@@ -7,14 +7,39 @@ service cloud.firestore {
       // Everyone signed in can browse gardens (needed for neighbours + leaderboard).
       allow read: if request.auth != null;
 
-      // You can create only your own player document.
-      allow create: if request.auth != null && request.auth.uid == uid;
+      // --- anti-cheat helpers ------------------------------------------------
+      // Read rank fields tolerant of docs that predate them (default 0 / level 1).
+      function oXp()   { return ('xp' in resource.data) ? resource.data.xp : 0; }
+      function nXp()   { return ('xp' in request.resource.data) ? request.resource.data.xp : 0; }
+      function oHarv() { return ('harvested' in resource.data) ? resource.data.harvested : 0; }
+      function nHarv() { return ('harvested' in request.resource.data) ? request.resource.data.harvested : 0; }
+      function oStol() { return ('stolen' in resource.data) ? resource.data.stolen : 0; }
+      function nStol() { return ('stolen' in request.resource.data) ? request.resource.data.stolen : 0; }
+      function oLvl()  { return ('level' in resource.data) ? resource.data.level : 1; }
+      function nLvl()  { return ('level' in request.resource.data) ? request.resource.data.level : 1; }
 
-      // You can fully edit your own doc. To support "stealing", any signed-in
-      // player may also update SOMEONE ELSE'S doc, but only their `plots` field
-      // (this is how a raid removes fruit from a neighbour's tree).
+      // Rank-affecting fields may only move in plausible increments. The real
+      // per-action maximums are tiny (a harvest is a few fruit); these caps sit
+      // comfortably above legit play but block "set level = 999999" style cheats.
+      function saneSelfUpdate() {
+        return nXp() >= oXp() && nXp() <= oXp() + 100
+          && nHarv() >= oHarv() && nHarv() <= oHarv() + 40
+          && nStol() >= oStol() && nStol() <= oStol() + 40
+          && nLvl() >= 1 && nLvl() <= 500 && nLvl() <= oLvl() + 3;
+      }
+      // A brand-new player must start from zero rank.
+      function saneCreate() {
+        return nXp() == 0 && nLvl() <= 1 && nHarv() == 0 && nStol() == 0;
+      }
+
+      // You can create only your own player document, starting clean.
+      allow create: if request.auth != null && request.auth.uid == uid && saneCreate();
+
+      // Update your own doc — but rank fields may only change in legit steps.
+      // To support "stealing", any signed-in player may also update SOMEONE
+      // ELSE'S doc, but only their `plots` field (a raid removing fruit).
       allow update: if request.auth != null && (
-        request.auth.uid == uid ||
+        (request.auth.uid == uid && saneSelfUpdate()) ||
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plots'])
       );
 
@@ -33,9 +58,9 @@ service cloud.firestore {
     }
 
     // Shared coop map. Every signed-in player can read the whole grid and
-    // claim / water / harvest / steal / saw / guard cells; correctness (only
-    // claim empty spots, only owner harvests, etc.) is enforced in the client
-    // transactions, same trust model as cross-player stealing above.
+    // claim / harvest / steal / saw cells; correctness (only claim empty spots,
+    // only owner harvests, etc.) is enforced in the client transactions, same
+    // trust model as cross-player stealing above.
     match /mapCells/{cellId} {
       allow read, write: if request.auth != null;
     }
